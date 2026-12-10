@@ -68,7 +68,7 @@ static void launch_mega_mhc(const torch::Tensor& x, const torch::Tensor& residua
     const bool is_sf_row_major_fp8 = y_fp8_sf.has_value() && y_fp8_sf->stride(1) == 1;
     const c10::OptionalDeviceGuard device_guard(x.is_meta() ? std::nullopt : std::make_optional(x.device()));
     const uint32_t num_ai_cores = runtime->get_num_sms();
-    DJ_HOST_ASSERT(num_ai_cores == kNumAICores);
+    DJ_HOST_ASSERT(num_ai_cores == kNumMegaAICores);
     const int epilogue_block_m = get_epilogue_block_m(shape_m);
     const uint32_t norm_block_h = get_norm_block_h(shape_m, shape_h, epilogue_block_m);
     // Assign Mix from the last AIV if its M blocks and the Norm/Quant H tiles fit on separate cores
