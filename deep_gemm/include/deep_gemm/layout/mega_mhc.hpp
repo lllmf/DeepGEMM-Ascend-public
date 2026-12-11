@@ -17,12 +17,12 @@ constexpr uint32_t BLOCK_K = 512;
 constexpr uint32_t MAD_K = 64;
 constexpr uint32_t SUB_BLOCK_M = BLOCK_M / kNumSubAIVs;
 constexpr uint32_t BLOCK_H = BLOCK_K / kNumRoutes;
-constexpr uint32_t kNumKSplits = 8;
+constexpr uint32_t kNumKSplits = 4;
 
 // Split-K partitions
-static_assert(kNumKSplits > 0 && kNumAICores >= kNumKSplits && kNumAICores % kNumKSplits == 0);
-constexpr uint32_t kNumAIVCores = kNumAICores * kNumSubAIVs;
-constexpr uint32_t kNumAICoresPerSplit = kNumAICores / kNumKSplits;
+static_assert(kNumKSplits > 0 && kNumMegaAICores >= kNumKSplits && kNumMegaAICores % kNumKSplits == 0);
+constexpr uint32_t kNumAIVCores = kNumMegaAICores * kNumSubAIVs;
+constexpr uint32_t kNumAICoresPerSplit = kNumMegaAICores / kNumKSplits;
 
 // Fixed Prenorm L0C residency budget per AIC, independent of the M block size
 constexpr uint32_t kNumPrenormL0CBytes = 32 * 1024;

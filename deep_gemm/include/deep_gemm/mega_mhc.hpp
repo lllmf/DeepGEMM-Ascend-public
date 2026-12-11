@@ -475,7 +475,7 @@ __global__ __mix__(1, 2) void mega_mhc_kernel(KernelArgs) {
 
         constexpr uint32_t kNumMainStepsBeforeNorm = 4;
         constexpr uint32_t kSqrSumMStride = kNumAICoresPerSplit * BLOCK_M;
-        constexpr uint32_t kSqrSumGMStride = get_sqr_sum_m_stride_bytes<kNumKSplits, kSqrSumMStride>();
+        constexpr uint32_t kSqrSumGMStride = kSqrSumMStride * kNumKSplits * sizeof(float);
 
         // RMS groups contain whole producer stores and whole epilogue tasks
         constexpr uint32_t kRMSSqrSumBlockM = kEpilogueBlockM > SUB_BLOCK_M ? kEpilogueBlockM : SUB_BLOCK_M;
@@ -757,10 +757,14 @@ __global__ __mix__(1, 2) void mega_mhc_kernel(KernelArgs) {
             if (num_sqr_sum_m_blocks > 0) {
                 asc_unlock(PIPE_V, kUBSqrSumBufOffset);
                 asc_lock(PIPE_MTE3, kUBSqrSumBufOffset);
-                const uint64_t workspace_m_idx = get_workspace_m_idx<kNumKSplits, SUB_BLOCK_M>(sub_m_idx, k_split_idx);
-                asc_copy_ub2gm_align(gm_sqr_sum.index(workspace_m_idx, 0).ptr(), ub_hc_sqr_sum.ptr(), num_sqr_sum_m_blocks,
-                                     SUB_BLOCK_M * sizeof(float), asc_store_l2_cache_mode::NORMAL_FIRST_VICTIM,
-                                     kSqrSumGMStride, ub_hc_sqr_sum.size_per_stage());
+                // Seven cores share each split. Successive tiles can cross 64-row groups.
+                for (uint32_t stage = 0; stage < num_sqr_sum_m_blocks; ++stage) {
+                    const auto row = sub_m_idx + stage * kSqrSumMStride;
+                    const auto dst = get_workspace_m_idx<kNumKSplits, SUB_BLOCK_M>(row, k_split_idx);
+                    asc_copy_ub2gm_align(gm_sqr_sum.index(dst, 0).ptr(), ub_hc_sqr_sum[stage].ptr(), 1,
+                                         SUB_BLOCK_M * sizeof(float), asc_store_l2_cache_mode::NORMAL_FIRST_VICTIM,
+                                         SUB_BLOCK_M * sizeof(float), ub_hc_sqr_sum.size_per_stage());
+                }
                 const uint64_t rms_workspace_m_idx =
                     sub_m_idx / kRMSSqrSumBlockM * kRMSSqrSumBlockM * kNumKSplits + k_split_idx * kRMSSqrSumBlockM + sub_m_idx % kRMSSqrSumBlockM;
                 asc_copy_ub2gm_align(gm_rms_sqr_sum.index(rms_workspace_m_idx, 0).ptr(), ub_rms_sqr_sum.ptr(), num_sqr_sum_m_blocks,
